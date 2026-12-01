@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Programar reels</title>
+<link rel="stylesheet" href="/web/estilo.css">
+<link rel="icon" href="/web/icono.svg" type="image/svg+xml">
+<link rel="manifest" href="/web/manifest.json">
+<meta name="theme-color" content="#0b0b0c">
+</head>
+<body>
+
+<!-- CONECTAR CUENTA (primera vez) -->
+<div id="setup" hidden>
+  <div class="setup card">
+    <p class="eyebrow">Primer paso</p>
+    <h2>Conectá tu cuenta de Instagram</h2>
+    <p class="small">Pegá el token de acceso de tu cuenta. Se guarda sólo en esta compu (en <code>datos/config.json</code>), nunca se muestra ni se sube a ningún lado.</p>
+    <details open class="small" style="margin:14px 0"><summary><b>Cómo conseguir el token (10 minutos, una sola vez)</b></summary>
+    <ol>
+      <li><b>Cuenta profesional.</b> En la app de Instagram: Configuración → <i>Tipo de cuenta y herramientas</i> → <i>Cambiar a cuenta profesional</i> (empresa o creador). Si ya lo es, seguí.</li>
+      <li><b>Creá una app de Meta.</b> Entrá a <a href="https://developers.facebook.com/apps" target="_blank">developers.facebook.com/apps</a> con tu Facebook → <i>Crear app</i>. Como caso de uso elegí <i>Administrar mensajes y contenido en Instagram</i>. Ponele cualquier nombre (por ejemplo "Programar reels") y tu email.</li>
+      <li><b>Abrí la configuración de Instagram.</b> En el menú de la app: <i>Casos de uso</i> → <i>Personalizar</i> → <i>Configuración de la API con inicio de sesión para empresas de Instagram</i> (en inglés: <i>API setup with Instagram business login</i>).</li>
+      <li><b>Agregá tu cuenta.</b> En el paso <i>Generar tokens de acceso</i> tocá <i>Agregar cuenta</i> e iniciá sesión con tu Instagram. Aceptá todos los permisos que pide.</li>
+      <li><b>Generá el token.</b> Al lado de tu cuenta tocá <i>Generar token</i>, volvé a iniciar sesión si te lo pide, tildá que entendés y <b>copiá el token</b> (es un texto largo que empieza con <code>IG</code>).</li>
+      <li><b>Pegalo acá abajo</b> y tocá <i>Conectar</i>.</li>
+    </ol>
+    <p>Si al agregar la cuenta te dice que no tiene permiso: en la app de Meta andá a <i>Roles de la app</i> → <i>Roles</i> → <i>Agregar personas</i> → <i>Evaluador de Instagram</i> con tu usuario, y aceptá la invitación desde instagram.com → Configuración → <i>Apps y sitios web</i> → <i>Invitaciones de evaluador</i>.</p>
+    <p>Los nombres de los botones pueden cambiar un poco según el idioma o si Meta actualiza el panel.</p>
+    </details>
+    <label class="f" for="tok">Token de Instagram</label>
+    <textarea id="tok" placeholder="IGAA…" autocomplete="off" spellcheck="false"></textarea>
+    <div id="elegir"></div>
+    <div class="acciones"><span id="err-setup" class="error"></span><button class="btn pri big" id="b-conectar" onclick="conectar()">Conectar</button></div>
+  </div>
+</div>
+
+<div class="layout" id="app" hidden>
+<aside>
+  <div class="brand">Programar reels<small>Instagram</small></div>
+  <div class="sec">Explorar</div>
+  <button class="nav on" id="tab-nuevo" onclick="tab('nuevo')"><svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-5 5m5-5 5 5M4 20h16"/></svg>Subir reels</button>
+  <button class="nav" id="tab-prog" onclick="tab('prog')"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4m8-4v4"/></svg>Programados</button>
+  <button class="nav" id="tab-stats" onclick="tab('stats')"><svg viewBox="0 0 24 24"><path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/></svg>Estadísticas</button>
+  <button class="nav" id="tab-edit" onclick="tab('edit')"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>Editar</button>
+  <div class="sec">Cuenta</div>
+  <button class="acct on" onclick="tab('stats')"><span class="av" id="av">@</span><div><b id="nom-cuenta">Instagram</b><span id="usr-cuenta"></span></div></button>
+  <div class="sp"></div>
+  <div class="side-card"><p>Los reels se publican mientras esta app está abierta. Dejá la compu prendida a la hora programada.</p>
+    <button class="btn mini" onclick="probar()">Probar conexión</button>
+    <button class="btn mini" style="margin-top:6px" onclick="cambiarToken()">Cambiar token</button></div>
+</aside>
+
+<main>
+  <div class="top"><h1 id="titulo">Subir reels</h1><span class="sp"></span><span id="top-extra" class="small"></span></div>
+  <div class="wrap">
+  <div id="avisos-app"></div>
+
+  <!-- SUBIR REELS -->
+  <section id="v-nuevo">
+    <div class="card">
+      <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">
+        <div><p class="eyebrow" style="margin-bottom:8px">1 · Tipo</p>
+          <div class="seg"><button id="t-normal" onclick="setTipo('normal')">Normal</button><button id="t-trial" onclick="setTipo('trial')">Trial</button></div></div>
+        <div id="tipo-ayuda" class="small" style="margin-top:24px"></div>
+      </div>
+    </div>
+    <div class="card">
+      <p class="eyebrow">2 · Videos · podés arrastrar varios</p>
+      <div id="drop" class="drop" onclick="$('file').click()">
+        <b>Arrastrá los videos acá</b><br>o hacé clic para elegirlos<br><span class="small">MP4 · de 3 s a 15 min · hasta 300 MB cada uno</span>
+      </div>
+      <input id="file" type="file" accept="video/*" multiple hidden>
+      <div id="lista-videos" style="margin-top:6px"></div>
+      <div id="tools" class="tools" hidden>
+        <span class="small">Repartir fechas desde</span>
+        <input id="f-base" type="datetime-local" style="width:auto">
+        <select id="f-cada" style="width:auto">
+          <option value="0">todos a la misma hora</option><option value="720">uno cada 12 h</option>
+          <option value="1440" selected>uno por día</option><option value="2880">uno cada 2 días</option><option value="10080">uno por semana</option>
+        </select>
+        <button class="btn mini" onclick="repartir()">Aplicar a todos</button>
+        <span class="small" id="zona"></span>
+      </div>
+    </div>
+    <div class="acciones"><span id="err-nuevo" class="error"></span><button class="btn pri big" onclick="revisar()">Revisar</button></div>
+  </section>
+
+  <!-- PROGRAMADOS -->
+  <section id="v-prog" hidden>
+    <div class="card">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+        <p class="eyebrow" style="margin:0">Calendario</p><span class="sp"></span>
+        <span id="actualizado" class="small"></span>
+        <button class="btn mini" onclick="cargarLista()">Actualizar</button>
+      </div>
+      <table>
+        <thead><tr><th>Fecha</th><th>Tipo</th><th>Caption</th><th>Estado</th><th></th></tr></thead>
+        <tbody id="lista"><tr><td colspan="5" class="vacío">Cargando…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- EDITAR -->
+  <section id="v-edit" hidden>
+    <div class="card">
+      <p class="eyebrow">1 · Video bruto</p>
+      <div id="e-drop" class="drop" onclick="$('e-file').click()"><b>Arrastrá el video sin editar</b><br>o hacé clic para elegirlo<br><span class="small">MP4 o MOV, cualquier tamaño</span></div>
+      <input id="e-file" type="file" accept="video/*" hidden>
+      <div id="e-video" class="small" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <p class="eyebrow">2 · Referencias · el estilo que querés copiar</p>
+      <div id="r-drop" class="drop" onclick="$('r-file').click()"><b>Soltá videos de referencia</b><br>o hacé clic para elegirlos<br><span class="small">Reels que te gusten cómo están editados (podés soltar varios)</span></div>
+      <input id="r-file" type="file" accept="video/*" multiple hidden>
+      <div id="r-lista" class="refs"></div>
+      <label class="f" for="e-links" style="margin-top:16px">…o pegá links de Instagram (uno por renglón)</label>
+      <textarea id="e-links" placeholder="https://www.instagram.com/reel/…"></textarea>
+      <div id="e-ytdlp" class="small" style="margin-top:6px"></div>
+    </div>
+    <div class="card">
+      <p class="eyebrow">3 · Ajustes</p>
+      <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-end">
+        <div><label class="f">Formato</label><div class="seg"><button id="e-f-vertical" onclick="eSet('formato','vertical')">Vertical 9:16</button><button id="e-f-horizontal" onclick="eSet('formato','horizontal')">Horizontal 16:9</button><button id="e-f-original" onclick="eSet('formato','original')">Igual al original</button></div></div>
+        <div style="min-width:200px"><label class="f" for="e-dur">Duración (opcional)</label><input id="e-dur" placeholder="ej. 45–60 s"></div>
+      </div>
+      <label class="f" for="e-notas" style="margin-top:16px">Indicaciones (opcional)</label>
+      <textarea id="e-notas" placeholder="Ej.: arrancá con la frase de los 5 años; música tranquila; sacá la parte del final…"></textarea>
+    </div>
+    <div class="acciones"><span id="err-edit" class="error"></span><button class="btn pri big" id="e-go" onclick="eIniciar()">Editar</button></div>
+    <div class="card">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><p class="eyebrow" style="margin:0">Ediciones</p><span class="sp"></span><button class="btn mini" onclick="eLista()">Actualizar</button></div>
+      <div id="e-lista" class="small">Todavía no hay ediciones.</div>
+    </div>
+  </section>
+
+  <!-- ESTADÍSTICAS -->
+  <section id="v-stats" hidden><div id="s-body"></div></section>
+  </div>
+</main>
+</div>
+
+<dialog id="dlg"><div class="dlg" id="dlg-body"></div></dialog>
+
+<script src="/web/comun.js"></script>
+<script src="/web/analisis.js"></script>
+<script src="/web/stats.js"></script>
+<script>
+const SESION = "__SESION__";
+let USERNAME = "", ESTADO = {};
+const st = { tipo: "normal", videos: [] };
+async function api(path, body) {
+  const opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json", "X-Sesion": SESION }, body: JSON.stringify(body) };
+  const r = await fetch(path, opt); const j = await r.json().catch(() => ({ error: "respuesta inválida" }));
+  if (!r.ok || j.error) throw new Error(j.error || r.status);
+  return j;
+}
+
+// ---------- arranque y conexión ----------
+async function iniciarApp() {
+  ESTADO = await api("/api/estado");
+  if (!ESTADO.conectada) {
+    $("setup").hidden = false; $("app").hidden = true;
+    return;
+  }
+  USERNAME = ESTADO.username || ""; $("setup").hidden = true; $("app").hidden = false;
+  $("nom-cuenta").textContent = USERNAME ? "@" + USERNAME : "Instagram"; $("usr-cuenta").textContent = "conectada";
+  if (ESTADO.foto) $("av").outerHTML = `<img class="av" id="av" src="${esc(ESTADO.foto)}" alt="">`;
+  let h = "";
+  if (ESTADO.faltan.length) h += `<div class="banner warn">Falta <b>ffmpeg</b> para validar los videos, medir la retención y editar. En Mac: <code>brew install ffmpeg</code> (si no tenés Homebrew: <a href="https://brew.sh" target="_blank">brew.sh</a>).</div>`;
+  $("avisos-app").innerHTML = h;
+}
+async function conectar(uid) {
+  $("err-setup").textContent = ""; $("b-conectar").disabled = true;
+  try {
+    const r = await api("/api/conectar", { token: $("tok").value, uid });
+    if (r.elegir) {
+      $("elegir").innerHTML = `<p class="small" style="margin-top:14px">Ese token maneja varias cuentas. Elegí cuál:</p><div class="refs">` +
+        r.elegir.map(c => `<button class="btn" onclick="conectar('${esc(c.uid)}')">@${esc(c.username)} · ${esc(c.nombre || "")}</button>`).join("") + "</div>";
+    } else { $("tok").value = ""; await iniciarApp(); }
+  } catch (e) { $("err-setup").textContent = e.message; }
+  $("b-conectar").disabled = false;
+}
+async function cambiarToken() {
+  if (!confirm("¿Desconectar esta cuenta y pegar otro token? Lo programado se mantiene.")) return;
+  await api("/api/desconectar", {}); location.reload();
+}
+async function probar() {
+  abrir(`<h2>Probando conexión…</h2><div class="loading"><span class="spin"></span>Consultando Instagram.</div>`);
+  try { const r = await api("/api/probar", {}); abrir(`<h2>Conexión con Instagram</h2><ul class="conn"><li><span class="ic ok">✓</span><div>${esc(r.detalle)}</div></li></ul><div class="acciones"><button class="btn pri" onclick="$('dlg').close()">Cerrar</button></div>`); }
+  catch (e) { abrir(`<h2>Conexión con Instagram</h2><ul class="conn"><li><span class="ic no">✗</span><div>${esc(e.message)}<div class="small" style="margin-top:4px">Si el token venció, tocá «Cambiar token» y pegá uno nuevo.</div></div></li></ul><div class="acciones"><button class="btn" onclick="$('dlg').close()">Cerrar</button></div>`); }
+}
+
+const TIT = { nuevo: "Subir reels", prog: "Programados", stats: "Estadísticas", edit: "Editar" };
+function tab(t) {
+  for (const k of ["nuevo", "prog", "stats", "edit"]) { $("v-" + k).hidden = t !== k; $("tab-" + k).classList.toggle("on", t === k); }
+  $("titulo").textContent = TIT[t]; $("top-extra").textContent = "";
+  if (t === "prog") cargarLista();
+  if (t === "stats") stats();
+  if (t === "edit") eAbrir();
+}
+
+// ---------- subir reels ----------
+function setTipo(t) {
+  st.tipo = t; $("t-trial").classList.toggle("on", t === "trial"); $("t-normal").classList.toggle("on", t === "normal");
+  $("tipo-ayuda").textContent = t === "trial" ? "Trial: sólo lo ven personas que no te siguen; si funciona, lo pasás al perfil desde la app de Instagram." : "Normal: sale en tu perfil y a tus seguidores.";
+}
+setTipo("normal");
+const isoLocal = d => new Date(d.getTime() - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16);
+const desdeLocal = s => new Date(s);
+$("f-base").value = isoLocal(new Date(Date.now() + 86400e3)).slice(0, 10) + "T19:00";
+$("zona").textContent = "Hora de esta compu (" + Intl.DateTimeFormat().resolvedOptions().timeZone + ")";
+
+function repartir() {
+  const base = desdeLocal($("f-base").value), cada = +$("f-cada").value;
+  if (isNaN(base)) return;
+  st.videos.forEach((v, i) => { v.fecha = isoLocal(new Date(base.getTime() + i * cada * 60e3)); });
+  pintarVideos();
+}
+function zonaDrop(el, fn) {
+  ["dragenter", "dragover"].forEach(ev => el.addEventListener(ev, e => { e.preventDefault(); el.classList.add("over"); }));
+  ["dragleave", "drop"].forEach(ev => el.addEventListener(ev, e => { e.preventDefault(); el.classList.remove("over"); }));
+  el.addEventListener("drop", e => fn(e.dataTransfer.files));
+}
+zonaDrop($("drop"), agregar);
+$("file").addEventListener("change", e => { agregar(e.target.files); e.target.value = ""; });
+
+let kseq = 0;
+function agregar(files) {
+  const nuevos = [...files].filter(f => f.type.startsWith("video/") || /\.(mp4|mov|m4v)$/i.test(f.name));
+  if (!nuevos.length) return;
+  const base = desdeLocal($("f-base").value), cada = +$("f-cada").value;
+  for (const f of nuevos) {
+    const i = st.videos.length;
+    st.videos.push({ k: ++kseq, file: f, nombre: f.name, url: URL.createObjectURL(f), subida: null, pct: 0, estado: "en cola", caption: "",
+                     fecha: isoLocal(new Date(base.getTime() + i * cada * 60e3)) });
+  }
+  pintarVideos(); colaCarga();
+}
+function quitar(k) { st.videos = st.videos.filter(v => v.k !== k || v.estado === "cargando"); pintarVideos(); }
+function pintarVideos() {
+  $("tools").hidden = !st.videos.length;
+  $("lista-videos").innerHTML = st.videos.map((v, i) => `<div class="vrow" data-k="${v.k}">
+    <video src="${v.url}" muted playsinline controls preload="metadata"></video>
+    <div>
+      <div class="vhead"><span class="vnum">Video ${i + 1}</span><span class="vname">${esc(v.nombre)}</span><span class="sp"></span>
+        <button class="btn mini" onclick="quitar(${v.k})" ${v.estado === "cargando" ? "disabled" : ""}>Quitar</button></div>
+      <div class="prog"><i style="width:${v.pct}%"></i></div>
+      <div class="small" id="est-${v.k}">${estadoTxt(v)}</div>
+      <div class="vfields">
+        <div><label class="f" for="cap-${v.k}">Caption del video ${i + 1}</label>
+          <textarea id="cap-${v.k}" maxlength="2200" placeholder="Escribí el caption…" oninput="setCap(${v.k}, this.value)">${esc(v.caption)}</textarea></div>
+        <div><label class="f" for="fh-${v.k}">Fecha y hora</label>
+          <input id="fh-${v.k}" type="datetime-local" value="${v.fecha}" onchange="setFecha(${v.k}, this.value)">
+          <div class="small" id="cnt-${v.k}" style="margin-top:8px">${v.caption.length} / 2200</div></div>
+      </div>
+    </div></div>`).join("");
+}
+function setCap(k, s) { const v = st.videos.find(x => x.k === k); v.caption = s; $("cnt-" + k).textContent = `${s.length} / 2200`; }
+function setFecha(k, s) { st.videos.find(x => x.k === k).fecha = s; }
+function estadoTxt(v) {
+  if (v.estado === "error") return `<span class="error">${esc(v.error)}</span>`;
+  if (v.estado === "listo") { const j = v.info; return `✓ Listo · ${j.dur ?? "?"} s · ${j.mb} MB · ${j.w ?? "?"}×${j.h ?? "?"}` + (j.w > j.h ? ` · <span style="color:var(--warn)">ojo: es horizontal</span>` : ""); }
+  if (v.estado === "cargando") return `Cargando ${v.pct.toFixed(0)}% · ${(v.file.size / 1e6).toFixed(0)} MB`;
+  return `En cola · ${(v.file.size / 1e6).toFixed(0)} MB`;
+}
+function refrescar(v) {
+  const row = document.querySelector(`.vrow[data-k="${v.k}"]`); if (!row) return;
+  row.querySelector(".prog i").style.width = v.pct + "%"; $("est-" + v.k).innerHTML = estadoTxt(v);
+}
+function subirArchivo(url, f, extra, onpct) {
+  return new Promise((ok, mal) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", url); x.setRequestHeader("X-Sesion", SESION); x.setRequestHeader("X-Nombre", encodeURIComponent(f.name));
+    for (const [k, v] of Object.entries(extra || {})) x.setRequestHeader(k, v);
+    x.upload.onprogress = e => { if (e.lengthComputable) onpct(e.loaded / e.total * 100); };
+    x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch {} (x.status !== 200 || j.error) ? mal(new Error(j.error || "falló la carga")) : ok(j); };
+    x.onerror = () => mal(new Error("se cortó la carga"));
+    x.send(f);
+  });
+}
+let cargando = false;
+async function colaCarga() {
+  if (cargando) return;
+  const v = st.videos.find(x => x.estado === "en cola"); if (!v) return;
+  if (v.file.size > 300e6) { v.estado = "error"; v.error = `Pesa ${(v.file.size / 1e6).toFixed(0)} MB: Instagram acepta hasta 300 MB.`; refrescar(v); return colaCarga(); }
+  cargando = true; v.estado = "cargando"; pintarVideos();
+  try { const j = await subirArchivo("/api/subida", v.file, null, p => { v.pct = p; refrescar(v); }); v.estado = "listo"; v.subida = j.subida; v.info = j; v.pct = 100; }
+  catch (e) { v.estado = "error"; v.error = e.message; }
+  cargando = false; pintarVideos(); colaCarga();
+}
+async function revisar() {
+  $("err-nuevo").textContent = "";
+  const vs = st.videos.filter(v => v.estado !== "error");
+  if (!vs.length) return ($("err-nuevo").textContent = "Arrastrá al menos un video");
+  if (vs.some(v => v.estado !== "listo")) return ($("err-nuevo").textContent = "Esperá a que terminen de cargar los videos");
+  try {
+    const p = await api("/api/revisar", { tipo: st.tipo, videos: vs.map(v => ({ subida: v.subida, caption: v.caption, fecha_hora: v.fecha })) });
+    abrir(`<h2>Revisá antes de programar</h2>
+      <div class="quien">@${esc(p.username)}</div>
+      <div class="small" style="margin-bottom:16px">${p.items.length} ${p.items.length === 1 ? "video" : "videos"} · ${p.tipo === "trial" ? "Trial (sólo no seguidores)" : "Normal (al perfil)"}</div>
+      ${p.items.map(it => `<div class="dest"><div class="h">Video ${it.n} · ${esc(it.fecha_txt)}</div>
+        <div class="small">${esc(it.video)} · ${it.dur ?? "?"} s · ${it.mb} MB</div><pre>${esc(it.caption) || "<i>(caption vacío)</i>"}</pre></div>`).join("")}
+      ${p.avisos.length ? `<div class="avisos">⚠ ${p.avisos.map(esc).join(" · ")}</div>` : ""}
+      <div class="acciones"><button class="btn" onclick="$('dlg').close()">Volver a editar</button>
+      <button class="btn pri" id="conf" onclick="confirmar('${p.revision}')">Confirmar y programar</button></div>`);
+  } catch (e) { $("err-nuevo").textContent = e.message; }
+}
+async function confirmar(rid) {
+  $("conf").disabled = true;
+  try {
+    const { pasos } = await api("/api/confirmar", { revision: rid }), ok = pasos.every(p => p.ok);
+    abrir(`<h2>${ok ? "✓ Listo" : "Terminó con errores"}</h2>
+      ${pasos.map(p => `<div class="dest"><div class="h">Video ${p.n}</div><div class="small">${p.ok ? "✓ " : "✗ "}${esc(p.detalle)}</div></div>`).join("")}
+      <p class="small">Se publican solos a esa hora, siempre que esta app esté abierta y la compu prendida.</p>
+      <div class="acciones"><button class="btn" onclick="$('dlg').close()">Cerrar</button><button class="btn pri" onclick="$('dlg').close(); tab('prog')">Ver programados</button></div>`);
+    const okN = new Set(pasos.filter(p => p.ok).map(p => p.n)), vs = st.videos.filter(v => v.estado !== "error");
+    st.videos = st.videos.filter(v => v.estado === "error" || !okN.has(vs.indexOf(v) + 1)); pintarVideos();
+  } catch (e) { $("dlg-body").insertAdjacentHTML("beforeend", `<p class="error">${esc(e.message)}</p>`); }
+}
+
+// ---------- programados ----------
+const ESTP = { pendiente: "pendiente", publicando: "publicando…", publicado: "publicado", error: "error" };
+async function cargarLista() {
+  let L;
+  try { L = (await api("/api/programados")).entradas; } catch (e) { $("lista").innerHTML = `<tr><td colspan="5" class="vacío error">${esc(e.message)}</td></tr>`; return; }
+  $("actualizado").textContent = "actualizado " + new Date().toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  let dia = "";
+  $("lista").innerHTML = L.length ? L.map(e => {
+    const d = new Date(e.fecha_hora).toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" });
+    const cab = d !== dia ? `<tr class="dia"><td colspan="5">${esc(d)}</td></tr>` : ""; dia = d;
+    const pr = e.progreso;
+    return cab + `<tr>
+      <td>${new Date(e.fecha_hora).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}</td>
+      <td>${e.tipo === "trial" ? `<span class="chip trial">Trial</span>` : "Normal"}</td>
+      <td><div class="cap">${esc(e.caption)}</div></td>
+      <td><span class="chip ${esc(e.estado)}">${esc(ESTP[e.estado] || e.estado)}</span>
+        ${pr ? `<div class="prog" style="margin-top:6px"><i style="width:${pr.pct}%"></i></div><div class="small">${esc(pr.paso)}</div>` : ""}
+        ${e.motivo ? `<div class="motivo">${esc(e.motivo)}</div>` : ""}
+        ${e.permalink ? `<div class="small" style="margin-top:4px"><a href="${esc(e.permalink)}" target="_blank">ver en Instagram ↗</a></div>` : ""}</td>
+      <td>${["pendiente", "error"].includes(e.estado) ? `<button class="btn mini" onclick="publicarYa('${esc(e.id)}')">${e.estado === "error" ? "Reintentar" : "Publicar ya"}</button>
+        <button class="btn mini" style="margin-top:6px" onclick="cancelar('${esc(e.id)}')">Cancelar</button>` : ""}</td>
+    </tr>`; }).join("") : `<tr><td colspan="5" class="vacío">No hay nada programado.</td></tr>`;
+}
+async function cancelar(id) {
+  if (!confirm("¿Cancelar esta publicación? Se borra el video guardado.")) return;
+  try { await api("/api/cancelar", { id }); } catch (e) { alert(e.message); }
+  cargarLista();
+}
+async function publicarYa(id) {
+  if (!confirm("¿Publicarlo ahora en Instagram?")) return;
+  try { await api("/api/publicar-ya", { id }); } catch (e) { alert(e.message); }
+  cargarLista();
+}
+setInterval(() => { if (!$("v-prog").hidden) cargarLista(); }, 5000);
+
+// ---------- editar ----------
+const ed = { formato: "vertical", archivo: null, refs: [] };
+function eSet(k, v) {
+  ed[k] = v;
+  if (k === "formato") ["vertical", "horizontal", "original"].forEach(f => $("e-f-" + f).classList.toggle("on", f === v));
+}
+eSet("formato", "vertical");
+function eAbrir() {
+  $("e-ytdlp").innerHTML = ESTADO.ytdlp ? "" : `Para bajar los links hace falta <b>yt-dlp</b> (<code>brew install yt-dlp</code>). Sin eso, mejor soltá los videos.`;
+  if (!ESTADO.claude) $("err-edit").innerHTML = `Para editar hace falta <b>Claude Code</b> instalado en esta compu (ver README).`;
+  eLista();
+}
+zonaDrop($("e-drop"), fs => eSubir(fs[0]));
+$("e-file").addEventListener("change", e => { eSubir(e.target.files[0]); e.target.value = ""; });
+async function eSubir(f) {
+  if (!f) return;
+  ed.archivo = null; $("e-go").disabled = true;
+  $("e-video").innerHTML = `<div class="prog"><i id="e-pb" style="width:0%"></i></div><span id="e-pt">Cargando ${esc(f.name)} · ${(f.size / 1e6).toFixed(0)} MB</span>`;
+  try {
+    const j = await subirArchivo("/api/editar/subida", f, null, p => { $("e-pb").style.width = p + "%"; $("e-pt").textContent = `Cargando ${p.toFixed(0)}% · ${(f.size / 1e6).toFixed(0)} MB`; });
+    ed.archivo = j.archivo;
+    $("e-video").innerHTML = `✓ ${esc(j.nombre)} · ${j.dur ?? "?"} s · ${j.w ?? "?"}×${j.h ?? "?"} · ${j.mb} MB`;
+    if (j.w && j.h) eSet("formato", j.w > j.h ? "horizontal" : "vertical");
+  } catch (e) { $("e-video").innerHTML = `<span class="error">${esc(e.message)}</span>`; }
+  $("e-go").disabled = false;
+}
+zonaDrop($("r-drop"), fs => [...fs].forEach(rSubir));
+$("r-file").addEventListener("change", e => { [...e.target.files].forEach(rSubir); e.target.value = ""; });
+async function rSubir(f) {
+  if (!(f.type.startsWith("video/") || /\.(mp4|mov|m4v)$/i.test(f.name))) return;
+  const r = { nombre: f.name, pct: 0, archivo: null }; ed.refs.push(r); rPintar();
+  try { const j = await subirArchivo("/api/editar/subida", f, { "X-Tipo": "ref" }, p => { r.pct = p; rPintar(); }); r.archivo = j.archivo; }
+  catch (e) { r.error = e.message; }
+  rPintar();
+}
+function rPintar() {
+  $("r-lista").innerHTML = ed.refs.map((r, i) => `<span class="chip">${r.error ? "✗" : r.archivo ? "✓" : Math.round(r.pct) + "%"} ${esc(r.nombre)}<button onclick="ed.refs.splice(${i},1); rPintar()" title="Quitar">×</button></span>`).join("");
+}
+async function eIniciar() {
+  $("err-edit").textContent = "";
+  if (!ed.archivo) return ($("err-edit").textContent = "Subí el video bruto");
+  if (ed.refs.some(r => !r.archivo && !r.error)) return ($("err-edit").textContent = "Esperá a que terminen de cargar las referencias");
+  try {
+    await api("/api/editar/iniciar", { archivo: ed.archivo, refs: ed.refs.filter(r => r.archivo).map(r => r.archivo), links: $("e-links").value,
+                                       formato: ed.formato, duracion: $("e-dur").value, notas: $("e-notas").value });
+    ed.archivo = null; ed.refs = []; rPintar(); $("e-video").textContent = ""; $("e-notas").value = ""; $("e-dur").value = ""; $("e-links").value = "";
+    eLista();
+  } catch (e) { $("err-edit").textContent = e.message; }
+}
+const EST = { preparando: "Preparando…", editando: "Editando…", lista: "✓ Lista", error: "✗ Error", cancelada: "Cancelada", cortada: "Cortada" };
+async function eLista() {
+  let L; try { L = (await api("/api/editar/lista")).ediciones; } catch (e) { $("e-lista").innerHTML = `<span class="error">${esc(e.message)}</span>`; return; }
+  $("e-lista").innerHTML = L.length ? L.map(j => `<div class="dest">
+    <div class="h">${esc(j.nombre)}${j.nrefs ? ` <span class="chip">${j.nrefs} ${j.nrefs === 1 ? "referencia" : "referencias"}</span>` : ""}</div>
+    <div class="small">${EST[j.estado] || esc(j.estado)} · empezó ${esc((j.inicio || "").replace("T", " "))}${j.fin ? ` · terminó ${esc(j.fin.slice(11))}` : ""}</div>
+    <div class="small" style="margin-top:6px;color:var(--ink2)">${esc(j.detalle || "")}</div>
+    <div class="acciones" style="justify-content:flex-start;margin-top:10px">
+      <button class="btn mini" onclick="eVer('${j.id}')">Ver detalle</button>
+      ${["editando", "preparando"].includes(j.estado) ? `<button class="btn mini" onclick="eCancelar('${j.id}')">Cancelar</button>` : ""}
+      ${j.estado === "lista" ? `<a class="btn mini" href="/api/editar/video/${j.id}" download="${esc(j.nombre.replace(/\.[^.]+$/, ""))} editado.mp4">Descargar</a>
+        <button class="btn mini pri" onclick="eProgramar('${j.id}', '${esc(j.nombre)}')">Programar este video</button>` : ""}
+    </div></div>`).join("") : "Todavía no hay ediciones.";
+  if (L.some(j => ["editando", "preparando"].includes(j.estado)) && !$("v-edit").hidden) { clearTimeout(ed.t); ed.t = setTimeout(eLista, 4000); }
+}
+async function eVer(id) {
+  const j = await api("/api/editar/" + id);
+  abrir(`<h2>${esc(j.nombre)}</h2><div class="small" style="margin-bottom:12px">${EST[j.estado] || esc(j.estado)}</div>
+    ${j.resultado ? `<video src="/api/editar/video/${j.id}" controls playsinline style="width:100%;max-height:60vh;border-radius:12px;background:#000"></video>` : ""}
+    ${j.estilo ? `<details style="margin-top:12px"><summary>Estilo que sacó de las referencias</summary><pre style="white-space:pre-wrap">${esc(j.estilo)}</pre></details>` : ""}
+    <details style="margin-top:12px" ${j.resultado ? "" : "open"}><summary>Pasos</summary><pre style="white-space:pre-wrap">${esc((j.pasos || []).join("\n"))}</pre></details>
+    ${j.resumen ? `<details style="margin-top:12px"><summary>Resumen de Claude</summary><pre style="white-space:pre-wrap">${esc(j.resumen)}</pre></details>` : ""}
+    <div class="acciones"><button class="btn" onclick="$('dlg').close()">Cerrar</button></div>`, true);
+}
+async function eCancelar(id) { if (!confirm("¿Cancelar esta edición?")) return; try { await api("/api/editar/cancelar", { id }); } catch (e) { alert(e.message); } eLista(); }
+async function eProgramar(id, nombre) {
+  try {
+    const r = await fetch("/api/editar/video/" + id); if (!r.ok) throw new Error("no pude traer el video");
+    const f = new File([await r.blob()], nombre.replace(/\.[^.]+$/, "") + " editado.mp4", { type: "video/mp4" });
+    tab("nuevo"); agregar([f]);
+  } catch (e) { alert(e.message); }
+}
+
+iniciarApp().catch(e => { document.body.innerHTML = `<div class="setup card"><p class="error">${esc(e.message)}</p></div>`; });
+</script>
+</body>
+</html>

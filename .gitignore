@@ -1,0 +1,6 @@
+# datos del usuario: token, calendario, videos y ediciones (nunca al repo)
+datos/
+__pycache__/
+*.pyc
+.DS_Store
+.venv/
