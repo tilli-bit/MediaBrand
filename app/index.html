@@ -27,10 +27,25 @@
       <li><b>Pegalo acá abajo</b> y tocá <i>Conectar</i>.</li>
     </ol>
     <p>Si al agregar la cuenta te dice que no tiene permiso: en la app de Meta andá a <i>Roles de la app</i> → <i>Roles</i> → <i>Agregar personas</i> → <i>Evaluador de Instagram</i> con tu usuario, y aceptá la invitación desde instagram.com → Configuración → <i>Apps y sitios web</i> → <i>Invitaciones de evaluador</i>.</p>
+    <p><b>¿Ya tenés un token del Business Manager?</b> (empieza con <code>EAA</code>, de un <i>usuario del sistema</i>). También sirve: pegalo y, si la app no encuentra la cuenta sola, te va a pedir el ID de la cuenta de Instagram y te dice dónde sacarlo.</p>
     <p>Los nombres de los botones pueden cambiar un poco según el idioma o si Meta actualiza el panel.</p>
     </details>
     <label class="f" for="tok">Token de Instagram</label>
-    <textarea id="tok" placeholder="IGAA…" autocomplete="off" spellcheck="false"></textarea>
+    <textarea id="tok" placeholder="IGAA… o EAA…" autocomplete="off" spellcheck="false"></textarea>
+    <div id="pedir-id" hidden>
+      <label class="f" for="cuenta-id">ID de la cuenta de Instagram</label>
+      <input id="cuenta-id" class="in" placeholder="17841…" inputmode="numeric" autocomplete="off" style="width:100%">
+      <p class="small" id="id-detalle"></p>
+      <details class="small" open><summary><b>Dónde encuentro el ID</b></summary>
+      <ol>
+        <li>Entrá a <a href="https://business.facebook.com/settings" target="_blank">business.facebook.com/settings</a> (Configuración del negocio) con la misma cuenta con la que creaste el token.</li>
+        <li>En el menú: <i>Cuentas</i> → <i>Cuentas de Instagram</i>, y tocá tu cuenta.</li>
+        <li>Copiá el número de <i>Identificador</i> (ID) que aparece debajo del nombre: son sólo números y suele empezar con <code>1784</code>.</li>
+        <li>Pegalo arriba y tocá <i>Conectar</i>. La app lo comprueba con tu token antes de guardarlo.</li>
+      </ol>
+      <p>Si al conectar te dice que el ID no corresponde: en <i>Usuarios del sistema</i>, al usuario del token asignale la cuenta de Instagram (<i>Asignar activos</i> → <i>Cuentas de Instagram</i> → control total) y volvé a probar.</p>
+      </details>
+    </div>
     <div id="elegir"></div>
     <div class="acciones"><span id="err-setup" class="error"></span><button class="btn pri big" id="b-conectar" onclick="conectar()">Conectar</button></div>
   </div>
@@ -174,8 +189,10 @@ async function iniciarApp() {
 async function conectar(uid) {
   $("err-setup").textContent = ""; $("b-conectar").disabled = true;
   try {
-    const r = await api("/api/conectar", { token: $("tok").value, uid });
-    if (r.elegir) {
+    const r = await api("/api/conectar", { token: $("tok").value, uid, cuenta_id: $("pedir-id").hidden ? "" : $("cuenta-id").value });
+    if (r.falta_id) {   // token de usuario del sistema con permisos sólo de Instagram: no deja ver la cuenta, hay que escribir el ID
+      $("pedir-id").hidden = false; $("id-detalle").textContent = r.detalle || ""; $("cuenta-id").focus();
+    } else if (r.elegir) {
       $("elegir").innerHTML = `<p class="small" style="margin-top:14px">Ese token maneja varias cuentas. Elegí cuál:</p><div class="refs">` +
         r.elegir.map(c => `<button class="btn" onclick="conectar('${esc(c.uid)}')">@${esc(c.username)} · ${esc(c.nombre || "")}</button>`).join("") + "</div>";
     } else { $("tok").value = ""; await iniciarApp(); }

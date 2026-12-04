@@ -280,7 +280,8 @@ class H(BaseHTTPRequestHandler):
         try:
             if p == "/api/conectar":   # pegar el token: se valida y se guarda sólo en datos/config.json
                 b = self._cuerpo(); tok = (b.get("token") or "").strip()
-                cuentas = ig.detectar(tok)
+                try: cuentas = ig.detectar(tok, b.get("cuenta_id"))
+                except ig.FaltaID as e: return self._json({"falta_id": True, "detalle": str(e)})
                 elegida = next((c for c in cuentas if c["uid"] == b.get("uid")), None) if b.get("uid") else (cuentas[0] if len(cuentas) == 1 else None)
                 if not elegida: return self._json({"elegir": [{k: c[k] for k in ("uid", "username", "nombre")} for c in cuentas]})
                 guardar_cfg({"token": tok, "uid": elegida["uid"], "username": elegida["username"], "foto": elegida.get("foto"), "renovado": time.time()})

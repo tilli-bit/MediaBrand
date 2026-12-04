@@ -49,6 +49,15 @@ Se hace una sola vez y lleva unos 10 minutos.
 - No hace falta pasar la revisión de Meta: la app queda en "modo desarrollo" y funciona con tu propia cuenta.
 - El token dura 60 días, pero la app lo renueva sola mientras la uses al menos una vez por semana. Si alguna vez vence, generá otro (paso 5) y pegalo con **Cambiar token**.
 - También acepta un token de Facebook (`EAA…`) de una página conectada a la cuenta de Instagram.
+
+**Si ya tenés un token del Business Manager** (empieza con `EAA` y es de un *usuario del sistema*), también funciona:
+1. Pegalo en la app y tocá **Conectar**.
+2. Si ese token tiene permisos sólo de Instagram, Meta no deja ver a qué cuenta pertenece, así que la app te pide el **ID de la cuenta de Instagram**.
+3. El ID está en [business.facebook.com/settings](https://business.facebook.com/settings) → **Cuentas** → **Cuentas de Instagram** → tu cuenta: es el número de **Identificador** que aparece debajo del nombre (sólo números, suele empezar con `1784`).
+4. Pegalo y tocá **Conectar**. La app comprueba con tu token que el ID sea de una cuenta que ese token puede manejar antes de guardarlo.
+5. Si te dice que no corresponde: en **Usuarios del sistema**, asignale al usuario del token la cuenta de Instagram (**Asignar activos** → **Cuentas de Instagram** → control total) y volvé a probar.
+
+Este token no vence, así que no hace falta renovarlo.
 - Los permisos que usa son `instagram_business_basic`, `instagram_business_content_publish` e `instagram_business_manage_insights`.
 - Los nombres de los botones pueden variar un poco según el idioma o si Meta actualiza el panel.
 

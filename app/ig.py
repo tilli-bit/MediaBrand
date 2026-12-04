@@ -1,6 +1,6 @@
 # Todo lo que habla con Instagram: validar el token, publicar un reel (subida directa, sin servidor intermedio),
 # leer estadísticas y renovar el token. Sólo biblioteca estándar de Python.
-import http.client, json, os, ssl, time, urllib.error, urllib.parse, urllib.request
+import http.client, json, os, re, ssl, time, urllib.error, urllib.parse, urllib.request
 
 VER = "v23.0"
 CTX = ssl.create_default_context()
@@ -44,17 +44,56 @@ class Cuenta:
     def post(self, path, **p): return _req("POST", f"{self.host}/{path}", self.token, p)
 
 # ---------- conectar ----------
-def detectar(token):
-    """Con el token pegado devuelve las cuentas de Instagram que maneja: [{uid, username, nombre, foto}]."""
+class FaltaID(ValueError):
+    """El token funciona pero no deja ver qué cuenta de Instagram maneja (usuario del sistema con permisos sólo de Instagram)."""
+
+def _ig(token, uid):
+    r = _req("GET", f"{host_de(token)}/{uid}", token, {"fields": "id,username,name,profile_picture_url"})
+    return {"uid": str(r["id"]), "username": r.get("username"), "nombre": r.get("name") or r.get("username"), "foto": r.get("profile_picture_url")}
+
+def detectar(token, cuenta_id=None):
+    """Con el token pegado devuelve las cuentas de Instagram que maneja: [{uid, username, nombre, foto}].
+    Prueba, en orden: token de Instagram Login (IG…), páginas de Facebook, los permisos del token, el Business Manager.
+    Si con nada de eso aparece la cuenta (token de usuario del sistema con permisos sólo de Instagram), pide el ID de la cuenta."""
     token = token.strip()
     if len(token) < 40 or " " in token: raise ValueError("eso no parece un token de Instagram (es una cadena larga sin espacios)")
     if token.startswith("IG"):
         me = _req("GET", f"{host_de(token)}/me", token, {"fields": "user_id,username,name,profile_picture_url"})
         return [{"uid": str(me.get("user_id") or me.get("id")), "username": me.get("username"), "nombre": me.get("name") or me.get("username"), "foto": me.get("profile_picture_url")}]
-    r = _req("GET", f"{host_de(token)}/me/accounts", token, {"fields": "name,instagram_business_account{id,username,profile_picture_url}", "limit": 100})
-    out = [{"uid": p["instagram_business_account"]["id"], "username": p["instagram_business_account"].get("username"), "nombre": p.get("name"),
-            "foto": p["instagram_business_account"].get("profile_picture_url")} for p in r.get("data", []) if p.get("instagram_business_account")]
-    if not out: raise ValueError("el token anda pero no tiene ninguna cuenta de Instagram profesional conectada a una página de Facebook")
+    cid = re.sub(r"\s", "", str(cuenta_id or ""))
+    if cid:   # el usuario escribió el ID: se valida con el mismo token
+        if not cid.isdigit(): raise FaltaID("hace falta el número de ID de la cuenta (sólo números, suele empezar con 1784), no el @usuario")
+        try: return [_ig(token, cid)]
+        except RuntimeError as e:
+            if "válido" in str(e): raise
+            raise FaltaID("ese ID no corresponde a una cuenta que este token pueda manejar. Revisá el número y que la cuenta esté asignada al usuario del sistema")
+    me = _req("GET", f"{host_de(token)}/me", token, {"fields": "id"})   # si el token no sirve, falla acá con un mensaje claro
+    out, vistos = [], set()
+    def sumar(c):
+        if c and c["uid"] not in vistos: vistos.add(c["uid"]); out.append(c)
+    try:   # 1) páginas de Facebook con Instagram conectado
+        r = _req("GET", f"{host_de(token)}/me/accounts", token, {"fields": "name,instagram_business_account{id,username,profile_picture_url}", "limit": 100})
+        for p in r.get("data", []):
+            a = p.get("instagram_business_account")
+            if a: sumar({"uid": a["id"], "username": a.get("username"), "nombre": p.get("name"), "foto": a.get("profile_picture_url")})
+    except RuntimeError: pass
+    if not out:   # 2) las cuentas a las que el token tiene permiso (debug_token → granular_scopes.target_ids)
+        try:
+            d = _req("GET", f"{host_de(token)}/debug_token", token, {"input_token": token}).get("data", {})
+            for g in d.get("granular_scopes", []):
+                if g.get("scope", "").startswith("instagram"):
+                    for t in g.get("target_ids", []):
+                        try: sumar(_ig(token, t))
+                        except RuntimeError: pass
+        except RuntimeError: pass
+    if not out:   # 3) cuentas de Instagram del Business Manager (si el token tiene business_management)
+        try:
+            r = _req("GET", f"{host_de(token)}/me/businesses", token, {"fields": "owned_instagram_accounts{id,username,profile_picture_url},instagram_business_accounts{id,username,profile_picture_url}"})
+            for b in r.get("data", []):
+                for k in ("owned_instagram_accounts", "instagram_business_accounts"):
+                    for a in (b.get(k) or {}).get("data", []): sumar({"uid": a["id"], "username": a.get("username"), "nombre": a.get("username"), "foto": a.get("profile_picture_url")})
+        except RuntimeError: pass
+    if not out: raise FaltaID("el token funciona, pero no deja ver qué cuenta de Instagram maneja: escribí el ID de la cuenta")
     return out
 
 def renovar(cfg):
